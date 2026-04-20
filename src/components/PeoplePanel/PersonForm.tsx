@@ -8,6 +8,9 @@ export function PersonForm() {
   const { geocode, isGeocoding, geocodeError } = useGeocoder();
   const addPerson = useMeetZoneStore((s) => s.addPerson);
   const peopleCount = useMeetZoneStore((s) => s.people.length);
+  const mode = useMeetZoneStore((s) => s.mode);
+  const addressPlaceholder =
+    mode === 'matchmaker' ? 'e.g. Austin, TX or UCLA' : 'e.g. Falls Church, VA';
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -42,7 +45,7 @@ export function PersonForm() {
           type="text"
           value={address}
           onChange={(e) => setAddress(e.target.value)}
-          placeholder="e.g. Falls Church, VA"
+          placeholder={addressPlaceholder}
           disabled={isFull}
           className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent disabled:bg-gray-100"
         />

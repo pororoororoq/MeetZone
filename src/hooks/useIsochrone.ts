@@ -6,6 +6,7 @@ const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN as string;
 const DEBOUNCE_MS = 300;
 
 export function useIsochrone(): void {
+  const mode = useMeetZoneStore((s) => s.mode);
   const people = useMeetZoneStore((s) => s.people);
   const settings = useMeetZoneStore((s) => s.settings);
   const updatePersonIsochrone = useMeetZoneStore((s) => s.updatePersonIsochrone);
@@ -14,6 +15,7 @@ export function useIsochrone(): void {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fetchAll = useCallback(async () => {
+    if (mode !== 'local') return;
     const peopleWithCoords = people.filter((p) => p.coordinates);
     if (peopleWithCoords.length === 0) return;
 
@@ -41,7 +43,7 @@ export function useIsochrone(): void {
     } finally {
       setLoading(false);
     }
-  }, [people.map((p) => `${p.id}:${p.coordinates}`).join(','), settings.baseMinutes, settings.toleranceMinutes, settings.travelMode]);
+  }, [mode, people.map((p) => `${p.id}:${p.coordinates}`).join(','), settings.baseMinutes, settings.toleranceMinutes, settings.travelMode]);
 
   useEffect(() => {
     if (timerRef.current) clearTimeout(timerRef.current);

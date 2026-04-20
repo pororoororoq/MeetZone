@@ -25,6 +25,12 @@ export interface AppState {
 
 export type TravelProfile = 'driving' | 'walking' | 'cycling';
 
+export type AppMode = 'local' | 'matchmaker';
+
+export type ScoringMethod = 'min-max' | 'min-sum' | 'min-variance';
+
+export type MatchmakerTravelMode = 'driving' | 'flight';
+
 export interface IsochroneParams {
   lng: number;
   lat: number;
@@ -55,3 +61,20 @@ export const OVERLAP_STYLE = {
 
 export const NOVA_CENTER: [number, number] = [-77.17, 38.88];
 export const NOVA_BBOX: [number, number, number, number] = [-77.6, 38.7, -77.0, 39.0];
+
+export const US_CENTER: [number, number] = [-98.5, 39.8];
+
+export interface City {
+  name: string;
+  state: string;
+  coordinates: [number, number]; // [lng, lat]
+}
+
+export interface CityRanking {
+  city: City;
+  travelTimes: number[]; // seconds, indexed by person (same order as people array)
+  maxTime: number; // seconds
+  sumTime: number; // seconds
+  variance: number; // seconds^2
+  score: number; // based on active scoring method
+}

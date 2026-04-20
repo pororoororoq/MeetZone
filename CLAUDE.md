@@ -2,7 +2,10 @@
 
 ## Project Overview
 
-MeetZone is a web app that finds the optimal meetup area for a group of friends in Northern Virginia by computing travel-time isochrones (Mapbox API) and finding the polygon intersection (Turf.js) where everyone has a roughly equal commute.
+MeetZone is a web app for finding a fair meetup location for a group. It has two modes:
+
+- **Local mode**: computes travel-time isochrones (Mapbox Isochrone API) for each person and finds the polygon intersection (Turf.js). Biased to Northern Virginia geocoding.
+- **Matchmaker mode**: scores a curated list of ~50 major US cities by combined travel time from everyone (Mapbox Matrix API for driving, great-circle approximation for flights). Useful for cross-country groups.
 
 ## Tech Stack
 
@@ -29,31 +32,40 @@ npx tsc --noEmit     # Type-check only
 ```
 src/
 ├── lib/                          # Pure utility modules (no React)
-│   ├── types.ts                  # All shared TypeScript types, constants, color palette
-│   ├── geocode.ts                # Mapbox Geocoding API wrapper
+│   ├── types.ts                  # All shared types, color palette, constants
+│   ├── cities.ts                 # Curated list of ~50 major US metros (matchmaker mode)
+│   ├── geocode.ts                # Mapbox Geocoding API wrapper (scope: 'nova' | 'us')
 │   ├── isochrone.ts              # Mapbox Isochrone API wrapper + in-memory cache
-│   └── geometry.ts               # Turf.js polygon intersection, area, centroid
+│   ├── matrix.ts                 # Mapbox Matrix API wrapper (batches to fit 25-coord limit)
+│   ├── flight.ts                 # Haversine + flight-time approximation
+│   ├── geometry.ts               # Turf.js polygon intersection, area, centroid
+│   └── scoring.ts                # Rank cities by min-max / min-sum / min-variance
 ├── context/
-│   └── MeetZoneContext.tsx       # Zustand store (people, settings, overlap results)
+│   └── MeetZoneContext.tsx       # Zustand store (mode, people, settings, rankings, overlap)
 ├── hooks/
-│   ├── useGeocoder.ts            # Address → coordinates hook
-│   ├── useIsochrone.ts           # Fetches isochrones for all people (debounced 300ms)
-│   └── useOverlapZone.ts         # Computes polygon intersection of all isochrones
+│   ├── useGeocoder.ts            # Address → coordinates (mode-aware scope)
+│   ├── useIsochrone.ts           # Fetches isochrones in local mode (debounced 300ms)
+│   ├── useOverlapZone.ts         # Computes polygon intersection in local mode
+│   └── useCityMatchmaker.ts      # Matrix + scoring in matchmaker mode (debounced, cached)
 ├── components/
 │   ├── Map/
-│   │   ├── MapContainer.tsx      # Main Mapbox GL map + markers
-│   │   ├── IsochroneLayer.tsx    # Renders a single isochrone polygon (fill + border)
-│   │   └── OverlapLayer.tsx      # Renders the overlap zone (dashed border)
+│   │   ├── MapContainer.tsx      # Mapbox map; auto-fits bounds to people + top cities
+│   │   ├── IsochroneLayer.tsx    # Single isochrone polygon (fill + border)
+│   │   ├── OverlapLayer.tsx      # Overlap zone (dashed border)
+│   │   └── CityMarkers.tsx       # Top-5 ranked city pins in matchmaker mode
 │   ├── PeoplePanel/
-│   │   ├── PersonForm.tsx        # Add person form (name + address, geocodes on submit)
+│   │   ├── PersonForm.tsx        # Add person (placeholder adapts to mode)
 │   │   └── PeopleList.tsx        # List of added people with remove button
 │   ├── Controls/
-│   │   ├── TimeSlider.tsx        # Max commute time slider (5-45 min)
-│   │   ├── ToleranceSlider.tsx   # Tolerance slider (±0-15 min)
-│   │   └── TravelModeToggle.tsx  # Drive / bike / walk toggle
+│   │   ├── ModeToggle.tsx        # Local Area / Find a City switch
+│   │   ├── TimeSlider.tsx        # Max commute time slider (local)
+│   │   ├── ToleranceSlider.tsx   # Tolerance slider (local)
+│   │   ├── TravelModeToggle.tsx  # Drive / bike / walk (local)
+│   │   └── MatchmakerControls.tsx # Drive/fly + fairness scoring method (matchmaker)
 │   └── Results/
-│       └── OverlapInfo.tsx       # Overlap zone stats (area, centroid) + no-overlap message
-├── App.tsx                       # Main layout: sidebar + map
+│       ├── OverlapInfo.tsx       # Overlap stats + no-overlap message (local)
+│       └── CityRankings.tsx      # Ranked city list with per-person travel time (matchmaker)
+├── App.tsx                       # Main layout: sidebar + map; switches controls by mode
 ├── main.tsx                      # Entry point
 ├── index.css                     # Tailwind imports
 └── vite-env.d.ts                 # Vite/env type declarations
@@ -61,10 +73,18 @@ src/
 
 ## Architecture & Data Flow
 
-1. User adds people (name + address) → `PersonForm` geocodes via `lib/geocode.ts`
+### Local mode
+1. User adds people (name + address) → `PersonForm` geocodes via `lib/geocode.ts` (NOVA-biased)
 2. `useIsochrone` hook watches people + settings, debounces 300ms, fetches isochrones via `lib/isochrone.ts` (cached by `{lat,lng,minutes,profile}`)
 3. `useOverlapZone` hook computes intersection of all isochrone polygons via `lib/geometry.ts` (Turf.js `intersect`)
 4. Map renders individual isochrones (colored per person) + overlap zone (green, dashed border)
+
+### Matchmaker mode
+1. User adds people (address can be anywhere in the US) → `PersonForm` geocodes with `scope: 'us'`
+2. `useCityMatchmaker` hook runs on (mode | people | travel mode | scoring) changes, debounced 300ms
+3. For driving: `lib/matrix.ts` calls Mapbox Matrix API in batches (≤25 coords/call), returning `people × cities` durations. For flights: `lib/flight.ts` approximates locally as `haversine / 500 mph + 2.5 h`.
+4. `lib/scoring.ts` ranks cities by the chosen method (min-max / min-sum / min-variance); top 5 are rendered as map markers, top 8 in the sidebar
+5. Matrix results are cached in a hook-local ref keyed by `{travelMode, peopleCoords}` so changing the scoring method re-ranks without refetching
 
 ## Key Conventions
 

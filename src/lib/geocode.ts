@@ -1,21 +1,34 @@
-import { NOVA_CENTER, NOVA_BBOX } from './types';
+import { NOVA_CENTER, NOVA_BBOX, US_CENTER } from './types';
 
 interface GeocodeResult {
   coordinates: [number, number]; // [lng, lat]
   placeName: string;
 }
 
+interface GeocodeOptions {
+  // 'nova' biases to the DMV area (tight bbox + proximity).
+  // 'us' biases to the continental US with no bbox constraint.
+  scope: 'nova' | 'us';
+}
+
 export async function geocodeAddress(
   query: string,
-  token: string
+  token: string,
+  options: GeocodeOptions = { scope: 'nova' }
 ): Promise<GeocodeResult | null> {
   const params = new URLSearchParams({
     access_token: token,
-    proximity: `${NOVA_CENTER[0]},${NOVA_CENTER[1]}`,
-    bbox: NOVA_BBOX.join(','),
     limit: '1',
     types: 'address,place,poi',
   });
+
+  if (options.scope === 'nova') {
+    params.set('proximity', `${NOVA_CENTER[0]},${NOVA_CENTER[1]}`);
+    params.set('bbox', NOVA_BBOX.join(','));
+  } else {
+    params.set('proximity', `${US_CENTER[0]},${US_CENTER[1]}`);
+    params.set('country', 'us');
+  }
 
   const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?${params}`;
 

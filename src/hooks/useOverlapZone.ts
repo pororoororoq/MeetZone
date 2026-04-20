@@ -3,6 +3,7 @@ import { computeOverlap } from '../lib/geometry';
 import { useMeetZoneStore } from '../context/MeetZoneContext';
 
 export function useOverlapZone(): void {
+  const mode = useMeetZoneStore((s) => s.mode);
   const people = useMeetZoneStore((s) => s.people);
   const setOverlapZone = useMeetZoneStore((s) => s.setOverlapZone);
   const setOverlapRelaxed = useMeetZoneStore((s) => s.setOverlapRelaxed);
@@ -24,7 +25,7 @@ export function useOverlapZone(): void {
   );
 
   useEffect(() => {
-    if (basePolygons.length < 2) {
+    if (mode !== 'local' || basePolygons.length < 2) {
       setOverlapZone(null);
       setOverlapRelaxed(null);
       return;
@@ -34,5 +35,5 @@ export function useOverlapZone(): void {
 
     const overlapRelaxed = computeOverlap(relaxedPolygons);
     setOverlapRelaxed(overlapRelaxed);
-  }, [basePolygons, relaxedPolygons, setOverlapZone, setOverlapRelaxed]);
+  }, [mode, basePolygons, relaxedPolygons, setOverlapZone, setOverlapRelaxed]);
 }
